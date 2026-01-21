@@ -1,0 +1,226 @@
+
+```{r setup,warning=FALSE, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+Memanggil Data
+```{r}
+library(readxl)
+data_kapsel_MARS <- read_excel("datamarstpt.xlsx")
+view(data_kapsel_MARS)
+```
+
+Statistik deskriptif
+```{r}
+summary(data_kapsel_MARS)
+```
+standarisasi data
+```{r}
+YZ=scale(data_kapsel_MARS$y)
+Z1=scale(data_kapsel_MARS$x1)
+Z2=scale(data_kapsel_MARS$x2)
+Z3=scale(data_kapsel_MARS$x3)
+Z4=scale(data_kapsel_MARS$x4)
+Z5=scale(data_kapsel_MARS$x5)
+Z6=scale(data_kapsel_MARS$x6)
+Z7=scale(data_kapsel_MARS$x7)
+```
+
+```{r}
+library(tidyverse)
+library(magrittr)
+```
+
+```{r}
+data_kapsel_MARS %>%
+  ggplot(aes(x = Z1, y = YZ)) +
+  geom_point() +
+geom_smooth()
+
+data_kapsel_MARS %>%
+  ggplot(aes(x = Z2, y = YZ)) +
+  geom_point() +
+geom_smooth()
+
+data_kapsel_MARS %>%
+  ggplot(aes(x = Z3, y = YZ)) +
+  geom_point() +
+geom_smooth()
+
+data_kapsel_MARS %>%
+  ggplot(aes(x = Z4, y = YZ)) +
+  geom_point() +
+geom_smooth()
+
+data_kapsel_MARS %>%
+  ggplot(aes(x = Z5, y = YZ)) +
+  geom_point() +
+geom_smooth()
+
+data_kapsel_MARS %>%
+  ggplot(aes(x = Z6, y = YZ)) +
+  geom_point() +
+geom_smooth()
+
+data_kapsel_MARS %>%
+  ggplot(aes(x = Z7, y = YZ)) +
+  geom_point() +
+geom_smooth()
+```
+
+Pemilihan Kombinasi MI, BF, MO
+
+MI=1,2,3 BF=14,21,28 MO=10
+
+```{r}
+require(earth)
+
+K1_14_12 <- earth(YZ ~ Z1+Z2+Z3+Z4+Z5+Z6+Z7,degree = 1, nprune = 14, minspan = 10)
+
+K2_14_12 <- earth(YZ ~ Z1+Z2+Z3+Z4+Z5+Z6+Z7,degree = 2, nprune = 14, minspan = 10)
+
+K3_14_12 <- earth(YZ ~ Z1+Z2+Z3+Z4+Z5+Z6+Z7,degree = 3, nprune = 14, minspan = 10)
+
+#
+K1_21_12 <- earth(YZ ~ Z1+Z2+Z3+Z4+Z5+Z6+Z7,degree = 1, nprune = 21, minspan = 10)
+
+K2_21_12 <- earth(YZ ~ Z1+Z2+Z3+Z4+Z5+Z6+Z7,degree = 2, nprune = 21, minspan = 10)
+
+K3_21_12 <- earth(YZ ~ Z1+Z2+Z3+Z4+Z5+Z6+Z7,degree = 3, nprune = 21, minspan = 10)
+
+#
+K1_28_12 <- earth(YZ ~ Z1+Z2+Z3+Z4+Z5+Z6+Z7,degree = 1, nprune = 28, minspan = 10)
+
+K2_28_12 <- earth(YZ ~ Z1+Z2+Z3+Z4+Z5+Z6+Z7,degree = 2, nprune = 28, minspan = 10)
+
+K3_28_12 <- earth(YZ ~ Z1+Z2+Z3+Z4+Z5+Z6+Z7,degree = 3, nprune = 28, minspan = 10)
+```
+
+Tabel GCV dari Kombinasi MI, BF, dan MO
+```{r}
+MI <- c(1,2,3,
+        1,2,3,
+        1,2,3)
+BF <- c(14,14,14,
+        21,21,21,
+        28,28,28)
+MO <- c(10,10,10,
+        10,10,10,
+        10,10,10)
+GCV <- c(K1_14_12$gcv ,
+         K2_14_12$gcv ,
+         K3_14_12$gcv ,
+         K1_21_12$gcv ,
+         K2_21_12$gcv ,
+         K3_21_12$gcv ,
+         K1_28_12$gcv ,
+         K2_28_12$gcv ,
+         K3_28_12$gcv )
+list_gcv <- data.frame(MI, BF, MO, GCV) 
+list_gcv #MI = 3, BF = 14, MO = 10
+```
+
+Model
+```{r}
+modeltpt <- earth(YZ ~ Z1+Z2+Z3+Z4+Z5+Z6+Z7, degree = 3, nprune = 14, minspan = 10)
+summary(modeltpt, style = "bf")
+
+```
+
+Uji Signifikansi Fungsi Basis
+```{r}
+matriks <- model.matrix(modeltpt)
+uji_parameter <- lm(YZ ~ matriks[,-1])
+summary(uji_parameter)
+```
+
+Melihat variabel yang paling berpengaruh
+```{r}
+evimp(modeltpt, trim=TRUE)
+```
+
+mengevaluasi model
+```{r}
+predictions <- predict(modeltpt)
+actuals <- data_kapsel_MARS$y
+
+print(predictions)
+print(actuals)
+```
+
+```{r}
+library(ggplot2)
+
+# Buat data frame untuk prediksi dan nilai aktual
+results <- data.frame(
+  Index = 1:length(predictions), # Urutan indeks untuk sumbu x
+  Predictions = predictions,
+  Actuals = actuals
+)
+
+# Plot perbandingan antara Prediksi dan Aktual
+ggplot(results, aes(x = Index)) +
+  geom_line(aes(y = predictions, color = "Predictions"), size = 1) +
+  geom_line(aes(y = actuals, color = "Actuals"), size = 1, linetype = "dashed") +
+  labs(title = "Comparison of Predictions and Actual Values",
+       x = "Index",
+       y = "Values",
+       color = "Legend") +
+  theme_minimal()
+```
+
+```{r}
+# Load library
+library(writexl)
+
+# Membuat data frame dengan prediksi dan nilai aktual
+results <- data.frame(
+  Predictions = predictions,
+  Actuals = actuals
+)
+
+# Simpan dalam bentuk file Excel
+write_xlsx(results, "predictions_actuals.xlsx")
+
+# File "predictions_actuals.xlsx" akan disimpan di direktori kerja Anda
+# dan dapat diunduh langsung melalui panel "Files" di Posit (RStudio).
+```
+
+```{r}
+mse <- mean((predictions - actuals)^2)
+mse
+rmse <- sqrt(mse)
+rmse
+r_squared <- 1 - (sum((predictions - actuals)^2) / sum((actuals -
+mean(actuals))^2))
+r_squared
+```
+
+```{r}
+library(tidyr)
+library(ggplot2)
+
+library(tidyr)
+library(ggplot2)
+
+# Ubah data ke format panjang
+data_long <- data_kapsel_MARS %>%
+  pivot_longer(cols = c(x1, x2, x3, x4, x5, x6, x7), names_to = "Z_var", values_to = "Z_value")
+
+# Plot dengan facet_wrap menggunakan nama variabel asli
+ggplot(data_long, aes(x = Z_value, y = y)) +
+  geom_point() +
+  geom_smooth(method = "loess") +
+  facet_wrap(~ Z_var, scales = "free_x", labeller = as_labeller(c(
+    x1 = "x1",
+    x2 = "x2",
+    x3 = "x3",
+    x4 = "x4",
+    x5 = "x5",
+    x6 = "x6",
+    x7 = "x7"
+  ))) +
+  labs(x = "Variabel Prediktor", y = "Variabel Respon") +
+  theme_minimal()
+
+```
